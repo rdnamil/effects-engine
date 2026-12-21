@@ -12,6 +12,9 @@ SERVER_PORT = 6742
 CLIENT_NAME = "Decky-OpenRGB"
 RECONNECT_DELAY = 5
 _FAILED = object()
+BLACK = RGBColor.fromHEX("#000000")
+WHITE = RGBColor.fromHEX("#ffffff")
+STEAM_ACCENT = RGBColor.fromHEX("#1a9fff")
 
 Frame = dict[int, list[RGBColor]] # devie id, RGBColor/led
 WriteFn = Callable[[Frame], Awaitable[bool]]
@@ -70,7 +73,7 @@ class BaseLayer(Layer):
 class ProgressLayer(Layer):
     z = 10
 
-    def __init__(self, color: RGBColor = RGBColor.fromHEX("#66c0f4"), devices: Iterable[int] | None = None):
+    def __init__(self, color: RGBColor = STEAM_ACCENT, devices: Iterable[int] | None = None):
         super().__init__(devices)
         self.color = color
         self.progress = 0.0
@@ -185,7 +188,7 @@ class Engine:
             self._layers.remove(layer)
             self.wake()
 
-    def flash(self, quick: bool = False, color: RGBColor = RGBColor.fromHEX("#ffffff")) -> FlashLayer:
+    def flash(self, quick: bool = False, color: RGBColor = WHITE) -> FlashLayer:
         attack, decay = (0.2, 0.5) if quick else (0.6, 1.4)
         return self.add(FlashLayer(attack, decay, color))
 
@@ -215,7 +218,7 @@ class Engine:
         return False
 
     def _compose(self, now: float) -> Frame:
-        frame: Frame = { device: [RGBColor.fromHEX("#000000")] *leds for device, leds in self.sizes.items() }
+        frame: Frame = { device: [BLACK] *leds for device, leds in self.sizes.items() }
 
         self.base.render(now, frame)
         for layer in sorted(self._layers, key=lambda layer: layer.z):
