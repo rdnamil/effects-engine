@@ -135,6 +135,7 @@ class Engine:
         self.sizes: dict[int, int] = {}
         self.base = BaseLayer()
         self._layers: list[Layer] = []
+        self._progress: ProgressLayer | None = None
 
         self._last: Frame = {}
         self._wake = asyncio.Event()
@@ -186,7 +187,19 @@ class Engine:
 
     def flash(self, quick: bool = False, color: RGBColor = RGBColor.fromHEX("#ffffff")) -> FlashLayer:
         attack, decay = (0.2, 0.5) if quick else (0.6, 1.4)
-        return self.add(FlashLayer(attack, decay, color)) # type: ignore[return-value]
+        return self.add(FlashLayer(attack, decay, color))
+
+    def set_progress(self, active: bool, ratio: float = 0.0) -> None:
+        if not active:
+            if self._progress is not None:
+                self.remove(self._progress)
+                self._progress = None
+
+        if self._progress is None or self._progress not in self._layers:
+            self._progress = self.add(ProgressLayer())
+
+        self._progress.set(ratio)
+        self.wake()
 
     async def _flush(self, frame: Frame) -> bool:
         changed = { device: leds for device, leds in frame.items() if self._last.get(device) != leds }
@@ -358,12 +371,15 @@ class Plugin:
         decky.logger.info("Goodbye World!")
         pass
 
-    async def celebrate(self, quick: bool = False):
-        self.engine.flash(quick)
-
     async def paint(self, hue: int):
         client = self.client
         if client is None:
             return
 
         self.engine.paint(0, list(range(len(client.ee_devices[0].colors))), RGBColor.fromHSV(hue, 100, 100))
+
+    async def celebrate(self, quick: bool = False):
+        self.engine.flash(quick)
+
+    async def progressBar(self, active: bool, ratio: float):
+        self.engine.set_progress(active, ratio)
