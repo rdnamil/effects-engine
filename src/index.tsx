@@ -47,18 +47,27 @@ function Content() {
 export default definePlugin(() => {
   console.log("Template plugin initializing, this is called once on frontend startup")
 
-  // Add an event listener to the "timer_event" event from the backend
-//   const listener = addEventListener<[
-//     test1: string,
-//     test2: boolean,
-//     test3: number
-//   ]>("timer_event", (test1, test2, test3) => {
-//     console.log("Template got timer_event with:", test1, test2, test3)
-//     toaster.toast({
-//       title: "template got timer_event",
-//       body: `${test1}, ${test2}, ${test3}`
-//     });
-//   });
+  let lastActive = false;
+  let lastProgress = -1;
+
+  const download = SteamClient.Downloads.RegisterForDownloadOverview((overview: any) => {
+    const active = overview.update_state == "Downloading" &&
+    !overview.paused &&
+    !overview.update_is_upload;
+
+    const raw = active? (overview.overall_percent_complete ?? 0) /100 : 0;
+    const progress = Math.min(Math.max(raw, 0), 1);
+
+    if (active == lastActive && progress == lastProgress) return;
+    lastActive = active;
+    lastProgress = progress;
+
+    call<[boolean, number], void>("progressBar", active, progress).catch(console.error);
+  });
+
+  const notification = SteamClient.Notifications.RegisterForNotifications(() => {
+    call<[boolean], void>("celebrate", true).catch(console.error);
+  });
 
   return {
     name: "Effects Engine",
@@ -67,7 +76,8 @@ export default definePlugin(() => {
     icon: <FaShip />,
     onDismount() {
       console.log("Unloading")
-      // removeEventListener("timer_event", listener);
+      download?.unregister();
+      notification?.unregister();
     },
   };
 });
